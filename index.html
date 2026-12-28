@@ -74,6 +74,8 @@ const effect=(t,id)=>!t?0:t.type==='income'?(t.wallet_id===id?t.amount:0):(t.wal
 function safe(oldT,newT){const bad=W.filter(w=>{const d=effect(newT,w.id)-effect(oldT,w.id);return d<0&&w.balance+d<0});
  return !bad.length||confirm(`Saldo ${bad.map(w=>w.name).join(', ')} akan menjadi negatif. Lanjutkan?`)}
 function budget(month){const m={};B.filter(b=>b.month<=month+'-01').forEach(b=>m[b.category]??=b.amount);return m} // B terurut bulan terbaru
+const over=m=>{const b=budget(m);return ['',...CATS].filter(c=>b[c]&&spent(m,c)>b[c]).map(c=>[c,spent(m,c)-b[c]])};
+const notif=body=>{if(window.Notification?.permission==='granted')navigator.serviceWorker.ready.then(r=>r.showNotification('Woy Miskin, Duitmu Limit',{body,icon:'icon-192.png'}))};
 const spent=(month,cat)=>sum(T.filter(t=>t.type==='expense'&&t.date.startsWith(month)&&(!cat||t.category===cat)));
 
 async function txForm(old,type){
@@ -93,7 +95,8 @@ async function txForm(old,type){
  if(!safe(old,t))return;
  const ok=await run(old?db.from('transactions').update(t).eq('id',old.id):db.from('transactions').insert(t));
  if(ok&&type==='expense'){const m=t.date.slice(0,7),lim=budget(m)[t.category],s=spent(m,t.category);
-  if(lim)alert(`${t.category}: terpakai ${rp(s)} dari ${rp(lim)}. ${s>lim?'Melewati batas '+rp(s-lim):'Sisa '+rp(lim-s)}.`)}
+  const pesan=over(m).filter(([c])=>c===''||c===t.category).map(([c,x])=>`${c||'Total anggaran'} lewat ${rp(x)}`).join('. ');
+  if(pesan){notif(pesan);alert('Woy Miskin, Duitmu Limit! '+pesan)}else if(lim)alert(`${t.category}: terpakai ${rp(s)} dari ${rp(lim)}. Sisa ${rp(lim-s)}.`)}
 }
 async function walletForm(w){const r=await ask(w?'Atur kantong':'Kantong baru',[['name','Nama','text',w?.name],['initial_balance','Saldo awal (Rp)','number',w?.initial_balance??0]]);
  if(!r)return;r.initial_balance=Number(r.initial_balance);
@@ -115,6 +118,7 @@ const views={
 Beranda(){const m=today().slice(0,7),mt=T.filter(t=>t.date.startsWith(m)),inc=sum(mt.filter(t=>t.type==='income')),ex=spent(m),lim=budget(m)['']||0;
  const total=W.reduce((s,w)=>s+w.balance,0);
  return `<div class="card hero"><small>Saldo Anda</small><b>${rp(total)}</b><small>${payday()}</small></div>
+ ${over(m).map(([c,x])=>`<div class="card wallet" style="border-left-color:var(--red)"><b class="out">⚠️ ${c||'Total anggaran'} over ${rp(x)}</b></div>`).join('')}
  ${W.length?`<div class="grid mini">${W.map(w=>`<div class="card wallet" data-wallet="${w.id}"><small>${esc(w.name)}</small><b>${rp(w.balance)}</b></div>`).join('')}</div>`:''}
  <div class="grid"><div class="card"><small>Masuk bulan ini</small><br><b class="in">${rp(inc)}</b></div><div class="card"><small>Keluar bulan ini</small><br><b class="out">${rp(ex)}</b></div></div>
  ${lim?meter('Anggaran bulanan',ex,lim):''}
@@ -125,7 +129,7 @@ Transaksi(){const sel=(k,l,o)=>`<select data-f="${k}"><option value="">${l}</opt
  ${txList(T.filter(t=>(!f.type||t.type===f.type)&&(!f.cat||t.category===f.cat)&&(!f.wallet||t.wallet_id===f.wallet||t.to_wallet_id===f.wallet)&&t.date.startsWith(f.month)&&`${t.category} ${t.source} ${t.note} ${t.amount}`.toLowerCase().includes(f.q.toLowerCase())))}`},
 Kantong:()=>`<h1>Kantong</h1>${W.map(w=>`<div class="card wallet" data-wallet="${w.id}"><div class="row"><b>${esc(w.name)}</b><b>${rp(w.balance)}</b></div><small>Awal ${rp(w.initial_balance)}, masuk ${rp(w.total_in)}, keluar ${rp(w.total_out)}</small></div>`).join('')}<p><button class="pri" data-a="wallet">Tambah kantong</button> <button data-a="transfer">⇄ Pindah antar kantong</button></p>`,
 Anggaran(){const m=today().slice(0,7),b=budget(m);return `<h1>Anggaran ${m}</h1><p><small>Ketuk untuk mengubah. Batas bulan lalu otomatis berlanjut.</small></p>${meter('Total',spent(m),b['']||0,'')}${CATS.map(c=>meter(c,spent(m,c),b[c]||0,c)).join('')}`},
-Profil:()=>`<h1>Profil</h1><div class="card">${esc(user.email)}</div>${[['payday','Atur tanggal gajian'],['pass','Ubah kata sandi'],['csv','Ekspor transaksi CSV'],['logout','Keluar']].map(([a,l])=>`<p><button data-a="${a}">${l}</button></p>`).join('')}`};
+Profil:()=>`<h1>Profil</h1><div class="card">${esc(user.email)}</div>${[['payday','Atur tanggal gajian'],['izin','🔔 Aktifkan notifikasi'],['pass','Ubah kata sandi'],['csv','Ekspor transaksi CSV'],['logout','Keluar']].map(([a,l])=>`<p><button data-a="${a}">${l}</button></p>`).join('')}`};
 
 function render(){nav.hidden=$('#fab').hidden=false;
  nav.innerHTML=Object.keys(views).map(p=>`<button data-page="${p}" class="${p===page?'on':''}">${p}</button>`).join('')+`<button data-a="pasang">📲 Instal aplikasi</button><button data-a="tema">${document.documentElement.dataset.theme==='dark'?'☀️ Mode terang':'🌙 Mode gelap'}</button>`;app.innerHTML=views[page]()}
@@ -133,6 +137,7 @@ function download(name,text,type){const a=document.createElement('a');a.href=URL
 const actions={
  tema(){const r=document.documentElement,t=r.dataset.theme==='dark'?'light':'dark';r.dataset.theme=t;try{localStorage.setItem('tema',t)}catch{}render()},
  async pasang(){if(!ajakan)return alert('Buka menu ⋮ Chrome, lalu pilih "Instal aplikasi" atau "Tambahkan ke layar utama". Jika sudah terinstal, cari ikon DompetKu di HP.');ajakan.prompt();await ajakan.userChoice;ajakan=null},
+ async izin(){const p=window.Notification?await Notification.requestPermission():'';alert(p==='granted'?'Notifikasi aktif.':'Notifikasi belum diizinkan. Cek izin notifikasi di pengaturan Chrome.')},
  wallet:()=>walletForm(),
  transfer:()=>W.length<2?alert('Buat minimal 2 kantong dulu.'):txForm(null,'transfer'),
  semua:()=>{f.wallet='';render()},
