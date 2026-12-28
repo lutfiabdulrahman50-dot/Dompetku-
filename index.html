@@ -1,5 +1,5 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>DompetKu</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>DompetKu</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1f4d3a"><link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600&display=swap">
 <style>
 :root{--utama:#1f4d3a;--bg:#fafaf7;--card:#fff;--ink:#1d241f;--mute:#747b75;--green:#2f7d5b;--red:#a4544a;--line:#e8e8e1}
@@ -31,8 +31,9 @@ nav{top:0;right:auto;width:250px;flex-direction:column;gap:4px;padding:68px 12px
 nav.open{transform:none;visibility:visible;box-shadow:0 0 0 100vmax #0006}
 nav button{flex:none;text-align:left;font-size:16px;border-radius:8px;padding:8px 12px}
 nav[hidden]+#menu{display:none}
+header{position:fixed;top:0;left:0;right:0;height:68px;padding:12px 16px 0 68px;background:var(--bg);border-bottom:1px solid var(--line);z-index:1;font-weight:600;line-height:1.25}header small{display:block;font-weight:400;font-size:12px}main{padding-top:80px}
 </style></head><body>
-<main id="app">Memuat…</main>
+<header>DompetKu<small>by Lutfi Abdulrahman</small></header><main id="app">Memuat…</main>
 <button id="fab" hidden>+ Transaksi</button><nav hidden></nav><button id="menu" aria-label="Menu">☰</button><dialog></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -42,6 +43,8 @@ window.CONFIG={url:'https://hepqtptadmxqdnzzutca.supabase.co',key:'sb_publishabl
 <script>
 let tema;try{tema=localStorage.getItem('tema')}catch{}
 document.documentElement.dataset.theme=tema||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+let ajakan;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ajakan=e});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 const db=supabase.createClient(CONFIG.url,CONFIG.key);
 const $=s=>document.querySelector(s), app=$('#app'), dlg=$('dialog'), nav=$('nav');
 const CATS=['Makan dan minum','Ngopi','Ngangkring','Transportasi','Perawatan diri','Kebutuhan pondok','Hiburan','Lain-lain'];
@@ -121,10 +124,11 @@ Anggaran(){const m=today().slice(0,7),b=budget(m);return `<h1>Anggaran ${m}</h1>
 Profil:()=>`<h1>Profil</h1><div class="card">${esc(user.email)}</div>${[['payday','Atur tanggal gajian'],['pass','Ubah kata sandi'],['csv','Ekspor transaksi CSV'],['logout','Keluar']].map(([a,l])=>`<p><button data-a="${a}">${l}</button></p>`).join('')}`};
 
 function render(){nav.hidden=$('#fab').hidden=false;
- nav.innerHTML=Object.keys(views).map(p=>`<button data-page="${p}" class="${p===page?'on':''}">${p}</button>`).join('')+`<button data-a="tema">${document.documentElement.dataset.theme==='dark'?'☀️ Mode terang':'🌙 Mode gelap'}</button>`;app.innerHTML=views[page]()}
+ nav.innerHTML=Object.keys(views).map(p=>`<button data-page="${p}" class="${p===page?'on':''}">${p}</button>`).join('')+`<button data-a="pasang">📲 Instal aplikasi</button><button data-a="tema">${document.documentElement.dataset.theme==='dark'?'☀️ Mode terang':'🌙 Mode gelap'}</button>`;app.innerHTML=views[page]()}
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
 const actions={
  tema(){const r=document.documentElement,t=r.dataset.theme==='dark'?'light':'dark';r.dataset.theme=t;try{localStorage.setItem('tema',t)}catch{}render()},
+ async pasang(){if(!ajakan)return alert('Buka menu ⋮ Chrome, lalu pilih "Instal aplikasi" atau "Tambahkan ke layar utama". Jika sudah terinstal, cari ikon DompetKu di HP.');ajakan.prompt();await ajakan.userChoice;ajakan=null},
  wallet:()=>walletForm(),
  semua:()=>{f.wallet='';render()},
  async payday(){const r=await ask('Tanggal gajian',[['d','Tanggal (1–31)','number',user.user_metadata.payday||1]]);if(r&&r.d>=1&&r.d<=31){const {data,error}=await db.auth.updateUser({data:{payday:+r.d}});if(error)return alert(error.message);user=data.user;render()}},
@@ -144,7 +148,7 @@ document.addEventListener('click',e=>{if(e.target.closest('#menu'))nav.classList
 app.onchange=e=>{const k=e.target.dataset.f;if(k){f[k]=e.target.value;render()}};
 
 function authView(){nav.hidden=$('#fab').hidden=true;
- app.innerHTML=`<h1>DompetKu</h1><form id="auth"><input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Kata sandi (min. 8)" minlength="8"><button class="pri" value="in">Masuk</button> <button value="up">Daftar</button> <button value="reset">Lupa sandi</button></form>`;
+ app.innerHTML=`<h1>Masuk</h1><form id="auth"><input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Kata sandi (min. 8)" minlength="8"><button class="pri" value="in">Masuk</button> <button value="up">Daftar</button> <button value="reset">Lupa sandi</button></form>`;
  $('#auth').onsubmit=async e=>{e.preventDefault();const {email,password}=Object.fromEntries(new FormData(e.target)),m=e.submitter?.value||'in';
   if(m!=='reset'&&!password)return alert('Isi kata sandi.');
   const {error}=m==='reset'?await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin}):m==='up'?await db.auth.signUp({email,password,options:{emailRedirectTo:location.origin}}):await db.auth.signInWithPassword({email,password});
