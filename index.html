@@ -48,7 +48,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 const db=supabase.createClient(CONFIG.url,CONFIG.key);
 const $=s=>document.querySelector(s), app=$('#app'), dlg=$('dialog'), nav=$('nav');
 const CATS=['Makan dan minum','Ngopi','Ngangkring','Transportasi','Perawatan diri','Kebutuhan pondok','Hiburan','Lain-lain'];
-const INC=['Gaji','Usaha','Hadiah','Lain-lain'], TYPES={income:'Pemasukan',expense:'Pengeluaran',transfer:'Transfer'};
+const INC=['Gaji','Kiriman orang tua','Usaha','Hadiah','Lain-lain'], TYPES={income:'Pemasukan',expense:'Pengeluaran',transfer:'Transfer'};
 const rp=n=>(n<0?'-':'')+'Rp'+Math.abs(n).toLocaleString('id-ID');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date());
