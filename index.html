@@ -34,6 +34,10 @@ nav[hidden]+#menu{display:none}
 header{position:fixed;top:0;left:0;right:0;height:68px;padding:12px 16px 0 68px;background:var(--bg);border-bottom:1px solid var(--line);z-index:1;font-weight:600;line-height:1.25}header small{display:block;font-weight:400;font-size:12px}main{padding-top:80px}
 .card.wallet{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--green);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 3px 0 var(--line),0 8px 16px #0000001a;cursor:pointer}
 .mini{margin-top:12px;gap:10px}.mini .card.wallet{margin:0;padding:10px 12px;font-size:14px;overflow-wrap:anywhere}.mini small{display:block}
+.bar.fire{position:relative;margin-top:20px}.fire i{background:linear-gradient(90deg,#b91c1c,#f97316,#facc15,#f97316,#b91c1c);background-size:200% 100%;animation:bara 1.2s linear infinite;box-shadow:0 0 10px #f97316}
+.fire span{position:absolute;left:0;right:0;bottom:4px;display:flex;justify-content:space-between;pointer-events:none}.fire span b{font-size:16px;line-height:1;transform-origin:bottom;animation:api .5s ease-in-out infinite alternate}
+.fire b:nth-child(2n){animation-delay:-.3s}.fire b:nth-child(3n){animation-delay:-.15s;font-size:20px}
+@keyframes bara{to{background-position:-200% 0}}@keyframes api{from{transform:scale(.8,.75) rotate(-6deg);opacity:.8}to{transform:scale(1.05,1.2) rotate(6deg);opacity:1}}
 </style></head><body>
 <header>DompetKu<small>by Lutfi Abdulrahman</small></header><main id="app">Memuat…</main>
 <button id="fab" hidden>+ Transaksi</button><nav hidden></nav><button id="menu" aria-label="Menu">☰</button><dialog></dialog>
@@ -122,7 +126,7 @@ Beranda(){const m=today().slice(0,7),mt=T.filter(t=>t.date.startsWith(m)),inc=su
  ${W.length?`<div class="grid mini">${W.map(w=>`<div class="card wallet" data-wallet="${w.id}"><small>${esc(w.name)}</small><b>${rp(w.balance)}</b></div>`).join('')}</div>`:''}
  <div class="grid"><div class="card"><small>Masuk bulan ini</small><br><b class="in">${rp(inc)}</b></div><div class="card"><small>Keluar bulan ini</small><br><b class="out">${rp(ex)}</b></div></div>
  ${lim?meter('Anggaran bulanan',ex,lim):''}
- <h2>Pengeluaran per kategori</h2>${CATS.map(c=>[c,spent(m,c)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).map(([c,v])=>{const l=budget(m)[c],full=l&&v>=l;return `<div class="row ${full?'out':''}"><span>${c}</span><b>${rp(v)}</b></div><div class="bar"><i style="width:${full?100:v/ex*100}%;${full?'background:var(--red)':''}"></i></div>${full?`<div class="out" style="text-align:right;margin-bottom:8px">${v>l?'Minus -'+rp(v-l):'Limit habis'}</div>`:''}`}).join('')||'<small>Belum ada pengeluaran.</small>'}
+ <h2>Pengeluaran per kategori</h2>${CATS.map(c=>[c,spent(m,c)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).map(([c,v])=>{const l=budget(m)[c],full=l&&v>=l;return `<div class="row ${full?'out':''}"><span>${c}</span><b>${rp(v)}</b></div><div class="bar ${full?'fire':''}"><i style="width:${full?100:v/ex*100}%"></i>${full?'<span aria-hidden="true">'+'<b>🔥</b>'.repeat(10)+'</span>':''}</div>`}).join('')||'<small>Belum ada pengeluaran.</small>'}
  <h2>Transaksi terbaru</h2>${txList(T.slice(0,5))}`},
 Transaksi(){const sel=(k,l,o)=>`<select data-f="${k}"><option value="">${l}</option>${o.map(([v,x])=>`<option value="${esc(v)}" ${f[k]===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
  return `<h1>Transaksi</h1>${f.wallet?'<button data-a="semua">Tampilkan semua kantong</button>':''}<input data-f="q" placeholder="Cari, lalu tekan Enter" value="${esc(f.q)}"><div class="grid">${sel('type','Semua jenis',Object.entries(TYPES))}<input type="month" data-f="month" value="${f.month}" aria-label="Periode"></div>
