@@ -22,15 +22,26 @@ dialog{border:0;border-radius:12px;width:min(92vw,420px)}[hidden]{display:none!i
 .card{border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:14px 2px;margin:0}
 .hero{background:var(--utama);border-radius:20px;padding:24px;margin-bottom:8px}.hero b{font-weight:600}
 .grid{gap:16px}.grid .card{border:0}h1,h2{font-weight:600;margin-top:28px}
+:root{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark;--bg:#121714;--card:#1b221e;--ink:#e8eee9;--mute:#98a49c;--line:#2c352f;--green:#4fae82;--red:#d98276}
+button,input,select,dialog{background:var(--card);color:var(--ink)}.pri{background:var(--utama);color:#fff}#fab{background:#2f7d5b;color:#fff;bottom:calc(20px + env(safe-area-inset-bottom))}
+main{padding-top:68px}
+#menu{position:fixed;top:12px;left:12px;font-size:22px;line-height:1;z-index:3}
+nav{top:0;right:auto;width:250px;flex-direction:column;gap:4px;padding:68px 12px;background:var(--card);border:0;border-right:1px solid var(--line);transform:translateX(-100%);visibility:hidden;transition:.2s;z-index:2}
+nav.open{transform:none;visibility:visible;box-shadow:0 0 0 100vmax #0006}
+nav button{flex:none;text-align:left;font-size:16px;border-radius:8px;padding:8px 12px}
+nav[hidden]+#menu{display:none}
 </style></head><body>
 <main id="app">Memuat…</main>
-<button id="fab" hidden>+ Transaksi</button><nav hidden></nav><dialog></dialog>
+<button id="fab" hidden>+ Transaksi</button><nav hidden></nav><button id="menu" aria-label="Menu">☰</button><dialog></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // Isi dari Supabase > Project Settings > API. Pakai kunci "anon/publishable", JANGAN service_role.
 window.CONFIG={url:'https://hepqtptadmxqdnzzutca.supabase.co',key:'sb_publishable_1T9ubdhnMwzvftHFyrBN9A_FnaIbPWc'};
 </script>
 <script>
+let tema;try{tema=localStorage.getItem('tema')}catch{}
+document.documentElement.dataset.theme=tema||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
 const db=supabase.createClient(CONFIG.url,CONFIG.key);
 const $=s=>document.querySelector(s), app=$('#app'), dlg=$('dialog'), nav=$('nav');
 const CATS=['Makan dan minum','Ngopi','Ngangkring','Transportasi','Perawatan diri','Kebutuhan pondok','Hiburan','Lain-lain'];
@@ -110,9 +121,10 @@ Anggaran(){const m=today().slice(0,7),b=budget(m);return `<h1>Anggaran ${m}</h1>
 Profil:()=>`<h1>Profil</h1><div class="card">${esc(user.email)}</div>${[['payday','Atur tanggal gajian'],['pass','Ubah kata sandi'],['csv','Ekspor transaksi CSV'],['logout','Keluar']].map(([a,l])=>`<p><button data-a="${a}">${l}</button></p>`).join('')}`};
 
 function render(){nav.hidden=$('#fab').hidden=false;
- nav.innerHTML=Object.keys(views).map(p=>`<button data-page="${p}" class="${p===page?'on':''}">${p}</button>`).join('');app.innerHTML=views[page]()}
+ nav.innerHTML=Object.keys(views).map(p=>`<button data-page="${p}" class="${p===page?'on':''}">${p}</button>`).join('')+`<button data-a="tema">${document.documentElement.dataset.theme==='dark'?'☀️ Mode terang':'🌙 Mode gelap'}</button>`;app.innerHTML=views[page]()}
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
 const actions={
+ tema(){const r=document.documentElement,t=r.dataset.theme==='dark'?'light':'dark';r.dataset.theme=t;try{localStorage.setItem('tema',t)}catch{}render()},
  wallet:()=>walletForm(),
  semua:()=>{f.wallet='';render()},
  async payday(){const r=await ask('Tanggal gajian',[['d','Tanggal (1–31)','number',user.user_metadata.payday||1]]);if(r&&r.d>=1&&r.d<=31){const {data,error}=await db.auth.updateUser({data:{payday:+r.d}});if(error)return alert(error.message);user=data.user;render()}},
@@ -128,6 +140,7 @@ document.onclick=async e=>{const el=e.target.closest('[data-page],[data-a],[data
   if(r.a==='edit')walletForm(w);else if(r.a==='history'){f={q:'',type:'',cat:'',month:'',wallet:w.id};page='Transaksi';render()}else if(confirm('Hapus kantong ini?'))run(db.from('wallets').delete().eq('id',w.id))}
  else if(d.tx){const t=T.find(x=>x.id===d.tx),r=await ask('Transaksi',[['a','Tindakan','','edit',[['edit','Ubah'],['del','Hapus']]]]);if(!r)return;
   if(r.a==='edit')txForm(t);else if(confirm('Hapus transaksi ini?')&&safe(t,null))run(db.from('transactions').delete().eq('id',t.id))}};
+document.addEventListener('click',e=>{if(e.target.closest('#menu'))nav.classList.toggle('open');else if(e.target.closest('nav button')||!e.target.closest('nav'))nav.classList.remove('open')});
 app.onchange=e=>{const k=e.target.dataset.f;if(k){f[k]=e.target.value;render()}};
 
 function authView(){nav.hidden=$('#fab').hidden=true;
