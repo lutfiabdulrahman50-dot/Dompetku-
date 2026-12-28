@@ -44,6 +44,15 @@ body{background:radial-gradient(circle at 10% 30%,#4fae8255,transparent 45%),rad
 @keyframes kilau{0%,60%{left:-60%}100%{left:140%}}
 :root[data-theme=dark] .card.wallet{background:linear-gradient(135deg,#ffffff24,#ffffff0a 55%,#ffffff17);border-color:#ffffff33;box-shadow:inset 0 1px 1px #ffffff40,0 10px 24px #0006}
 :root[data-theme=dark] .card.wallet::after{background:linear-gradient(90deg,transparent,#ffffff1f,transparent)}
+:root[data-theme=light]{--bg:#fdfffe}
+body{background:var(--bg)}
+.blob{position:fixed;left:0;top:0;width:55vmax;height:55vmax;border-radius:50%;z-index:-1;pointer-events:none;opacity:.55;background:radial-gradient(circle,var(--c),transparent 65%)}
+.card.wallet,.card.hero{-webkit-backdrop-filter:blur(5px) saturate(140%) brightness(1.05);backdrop-filter:blur(5px) saturate(140%) brightness(1.05)}
+.card.wallet{background:linear-gradient(135deg,#ffffff8c,#ffffff14 45%,#ffffff05 65%,#ffffff66);border:1.5px solid #fff;box-shadow:inset 0 1px 2px #fff,inset 0 0 12px #ffffff99,0 6px 18px #1f4d3a1f}
+.wallet small{color:var(--ink);opacity:.75}
+.card.hero{background:linear-gradient(135deg,#149667,#0d6b4a 55%,#0e8a86);border:1.5px solid #ffffffcc;box-shadow:inset 0 2px 2px #ffffffaa,inset 0 0 22px #ffffff33,0 10px 26px #0d6b4a40}
+.card.wallet::after,.card.hero::after{animation-duration:var(--t,6s);animation-delay:var(--d,0s);animation-timing-function:cubic-bezier(.45,0,.25,1)}
+:root[data-theme=dark] .card.wallet{background:linear-gradient(135deg,#ffffff26,#ffffff05 50%,#ffffff1a);border-color:#ffffff66;box-shadow:inset 0 1px 2px #ffffff55,0 6px 18px #0007}
 </style></head><body>
 <header>DompetKu<small>by Lutfi Abdulrahman</small></header><main id="app">Memuat…</main>
 <button id="fab" hidden>+ Transaksi</button><nav hidden></nav><button id="menu" aria-label="Menu">☰</button><dialog></dialog>
@@ -142,7 +151,8 @@ Anggaran(){const m=today().slice(0,7),b=budget(m);return `<h1>Anggaran ${m}</h1>
 Profil:()=>`<h1>Profil</h1><div class="card">${esc(user.email)}</div>${[['payday','Atur tanggal gajian'],['izin','🔔 Aktifkan notifikasi'],['pass','Ubah kata sandi'],['csv','Ekspor transaksi CSV'],['logout','Keluar']].map(([a,l])=>`<p><button data-a="${a}">${l}</button></p>`).join('')}`};
 
 function render(){nav.hidden=$('#fab').hidden=false;
- nav.innerHTML=Object.keys(views).map(p=>`<button data-page="${p}" class="${p===page?'on':''}">${p}</button>`).join('')+`<button data-a="pasang">📲 Instal aplikasi</button><button data-a="tema">${document.documentElement.dataset.theme==='dark'?'☀️ Mode terang':'🌙 Mode gelap'}</button>`;app.innerHTML=views[page]()}
+ nav.innerHTML=Object.keys(views).map(p=>`<button data-page="${p}" class="${p===page?'on':''}">${p}</button>`).join('')+`<button data-a="pasang">📲 Instal aplikasi</button><button data-a="tema">${document.documentElement.dataset.theme==='dark'?'☀️ Mode terang':'🌙 Mode gelap'}</button>`;app.innerHTML=views[page]();
+ app.querySelectorAll('.card.wallet,.card.hero').forEach(el=>{el.style.setProperty('--t',4+Math.random()*5+'s');el.style.setProperty('--d',-Math.random()*9+'s')})}
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
 const actions={
  tema(){const r=document.documentElement,t=r.dataset.theme==='dark'?'light':'dark';r.dataset.theme=t;try{localStorage.setItem('tema',t)}catch{}render()},
@@ -165,6 +175,9 @@ document.onclick=async e=>{const el=e.target.closest('[data-page],[data-a],[data
  else if(d.tx){const t=T.find(x=>x.id===d.tx),r=await ask('Transaksi',[['a','Tindakan','','edit',[['edit','Ubah'],['del','Hapus']]]]);if(!r)return;
   if(r.a==='edit')txForm(t);else if(confirm('Hapus transaksi ini?')&&safe(t,null))run(db.from('transactions').delete().eq('id',t.id))}};
 document.addEventListener('click',e=>{if(e.target.closest('#menu'))nav.classList.toggle('open');else if(e.target.closest('nav button')||!e.target.closest('nav'))nav.classList.remove('open')});
+['#5eead4','#7dd3fc','#bef264'].forEach(c=>{const b=document.createElement('div');b.className='blob';b.style.setProperty('--c',c);document.body.append(b);
+ const acak=()=>`translate(${Math.random()*100-30}vw,${Math.random()*100-20}vh) scale(${.7+Math.random()*.6})`;
+ let pos=acak();const gerak=()=>{const ke=acak();b.animate([{transform:pos},{transform:ke}],{duration:6000+Math.random()*6000,easing:'ease-in-out',fill:'forwards'}).onfinish=gerak;pos=ke};gerak()});
 app.onchange=e=>{const k=e.target.dataset.f;if(k){f[k]=e.target.value;render()}};
 
 function authView(){nav.hidden=$('#fab').hidden=true;
