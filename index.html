@@ -54,6 +54,7 @@ body{background:var(--bg)}
 .card.wallet::after,.card.hero::after{animation-duration:var(--t,6s);animation-delay:var(--d,0s);animation-timing-function:cubic-bezier(.45,0,.25,1)}
 :root[data-theme=dark] .card.wallet{background:linear-gradient(135deg,#ffffff26,#ffffff05 50%,#ffffff1a);border-color:#ffffff66;box-shadow:inset 0 1px 2px #ffffff55,0 6px 18px #0007}
 #msg{border-radius:22px;padding:4px 20px 20px;box-shadow:0 20px 50px #0005}#msg::backdrop{background:#0008}
+.jenis{display:grid;gap:10px}.jenis h2{margin:4px 0}.jenis button{min-height:60px;border-radius:16px;font-weight:600;text-align:left;padding:0 18px}.jenis button:last-child{min-height:44px;border:0;text-align:center}
 </style></head><body>
 <header>DompetKu<small>by Lutfi Abdulrahman</small></header><main id="app">Memuat…</main>
 <button id="fab" hidden>+ Transaksi</button><nav hidden></nav><button id="menu" aria-label="Menu">☰</button><dialog></dialog><dialog id="msg"></dialog>
@@ -104,10 +105,13 @@ const over=m=>{const b=budget(m);return ['',...CATS].filter(c=>b[c]&&spent(m,c)>
 const notif=body=>{if(window.Notification?.permission==='granted')navigator.serviceWorker.ready.then(r=>r.showNotification('Woy Miskin, Duitmu Limit',{body,icon:'icon-192.png'}))};
 const spent=(month,cat)=>sum(T.filter(t=>t.type==='expense'&&t.date.startsWith(month)&&(!cat||t.category===cat)));
 
+function pilihJenis(){return new Promise(done=>{
+ dlg.innerHTML='<form method="dialog" class="jenis"><h2>Catat apa?</h2><button value="expense">💸 Pengeluaran</button><button value="income">💰 Pemasukan</button><button value="transfer">🔁 Pindah kantong</button><button value="">Batal</button></form>';
+ dlg.returnValue='';dlg.onclose=()=>done(dlg.returnValue);dlg.showModal()})}
 async function txForm(old,type){
  if(!W.length)return info('Buat kantong dulu di menu Kantong.');
  type??=old?.type;
- if(!type){const r=await ask('Jenis transaksi',[['type','Jenis','', 'expense',Object.entries(TYPES)]]);if(!r)return;type=r.type}
+ if(!type&&!(type=await pilihJenis()))return;
  const o=old||{date:today()}, wo=W.map(w=>[w.id,`${w.name} (${rp(w.balance)})`]);
  const x=[['amount','Nominal (Rp)','number',o.amount],['date','Tanggal','date',o.date],...(type==='income'?[['from_id','Sumber kantong','','',[['','Dari luar (pemasukan baru)'],...wo]]]:[]),['wallet_id',type==='income'?'Kantong tujuan':'Kantong sumber','',o.wallet_id,wo]];
  if(type==='transfer')x.push(['to_wallet_id','Kantong tujuan','',o.to_wallet_id,wo]);
