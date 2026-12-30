@@ -53,9 +53,10 @@ body{background:var(--bg)}
 .card.hero{background:linear-gradient(135deg,#149667,#0d6b4a 55%,#0e8a86);border:1.5px solid #ffffffcc;box-shadow:inset 0 2px 2px #ffffffaa,inset 0 0 22px #ffffff33,0 10px 26px #0d6b4a40}
 .card.wallet::after,.card.hero::after{animation-duration:var(--t,6s);animation-delay:var(--d,0s);animation-timing-function:cubic-bezier(.45,0,.25,1)}
 :root[data-theme=dark] .card.wallet{background:linear-gradient(135deg,#ffffff26,#ffffff05 50%,#ffffff1a);border-color:#ffffff66;box-shadow:inset 0 1px 2px #ffffff55,0 6px 18px #0007}
+#msg{border-radius:22px;padding:4px 20px 20px;box-shadow:0 20px 50px #0005}#msg::backdrop{background:#0008}
 </style></head><body>
 <header>DompetKu<small>by Lutfi Abdulrahman</small></header><main id="app">Memuat…</main>
-<button id="fab" hidden>+ Transaksi</button><nav hidden></nav><button id="menu" aria-label="Menu">☰</button><dialog></dialog>
+<button id="fab" hidden>+ Transaksi</button><nav hidden></nav><button id="menu" aria-label="Menu">☰</button><dialog></dialog><dialog id="msg"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // Isi dari Supabase > Project Settings > API. Pakai kunci "anon/publishable", JANGAN service_role.
@@ -66,6 +67,12 @@ let tema;try{tema=localStorage.getItem('tema')}catch{}
 document.documentElement.dataset.theme=tema||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
 let ajakan;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ajakan=e});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+let antre=Promise.resolve();
+function kotak(teks,tanya){return antre=antre.then(()=>new Promise(done=>{const d=document.querySelector('#msg');
+ d.innerHTML='<form method="dialog"><h2></h2><p></p><div class="row" style="justify-content:flex-end">'+(tanya?'<button value="no">Batal</button>':'')+'<button class="pri" value="ok">'+(tanya?'Lanjutkan':'Oke')+'</button></div></form>';
+ d.querySelector('h2').textContent=tanya?'Konfirmasi':'Peringatan';d.querySelector('p').textContent=teks;
+ d.returnValue='';d.onclose=()=>done(d.returnValue==='ok');d.showModal()}))}
+const info=t=>kotak(t),yakin=t=>kotak(t,true);
 const db=supabase.createClient(CONFIG.url,CONFIG.key);
 const $=s=>document.querySelector(s), app=$('#app'), dlg=$('dialog'), nav=$('nav');
 const CATS=['Makan dan minum','Ngopi','Ngangkring','Transportasi','Perawatan diri','Kebutuhan pondok','Hiburan','Cicilan','Lain-lain'];
@@ -82,7 +89,7 @@ async function all(table,order){let out=[];for(let i=0;;i+=1000){
 async function load(){if(!user)return;try{
  [W,T,B]=await Promise.all([all('wallet_balances',['name','id']),all('transactions',['date','created_at','id']),all('budgets',['month','category'])]);
  W.reverse();render()}catch(e){app.textContent='Gagal memuat: '+e.message}}
-async function run(q){const {error}=await q;if(error)alert('Gagal: '+(error.code==='23503'?'kantong masih punya transaksi.':error.message));await load();return !error}
+async function run(q){const {error}=await q;if(error)info('Gagal: '+(error.code==='23503'?'kantong masih punya transaksi.':error.message));await load();return !error}
 
 // Dialog isian serbaguna. field: [nama,label,tipe,nilai,pilihan]
 function ask(title,fields){return new Promise(done=>{
@@ -90,15 +97,15 @@ function ask(title,fields){return new Promise(done=>{
  dlg.returnValue='';dlg.onclose=()=>done(dlg.returnValue==='ok'?Object.fromEntries(new FormData(dlg.querySelector('form'))):null);dlg.showModal()})}
 
 const effect=(t,id)=>!t?0:t.type==='income'?(t.wallet_id===id?t.amount:0):(t.wallet_id===id?-t.amount:t.to_wallet_id===id?t.amount:0);
-function safe(oldT,newT){const bad=W.filter(w=>{const d=effect(newT,w.id)-effect(oldT,w.id);return d<0&&w.balance+d<0});
- return !bad.length||confirm(`Saldo ${bad.map(w=>w.name).join(', ')} akan menjadi negatif. Lanjutkan?`)}
+async function safe(oldT,newT){const bad=W.filter(w=>{const d=effect(newT,w.id)-effect(oldT,w.id);return d<0&&w.balance+d<0});
+ return !bad.length||await yakin(`Saldo ${bad.map(w=>w.name).join(', ')} akan menjadi negatif. Lanjutkan?`)}
 function budget(month){const m={};B.filter(b=>b.month<=month+'-01').forEach(b=>m[b.category]??=b.amount);return m} // B terurut bulan terbaru
 const over=m=>{const b=budget(m);return ['',...CATS].filter(c=>b[c]&&spent(m,c)>b[c]).map(c=>[c,spent(m,c)-b[c]])};
 const notif=body=>{if(window.Notification?.permission==='granted')navigator.serviceWorker.ready.then(r=>r.showNotification('Woy Miskin, Duitmu Limit',{body,icon:'icon-192.png'}))};
 const spent=(month,cat)=>sum(T.filter(t=>t.type==='expense'&&t.date.startsWith(month)&&(!cat||t.category===cat)));
 
 async function txForm(old,type){
- if(!W.length)return alert('Buat kantong dulu di menu Kantong.');
+ if(!W.length)return info('Buat kantong dulu di menu Kantong.');
  type??=old?.type;
  if(!type){const r=await ask('Jenis transaksi',[['type','Jenis','', 'expense',Object.entries(TYPES)]]);if(!r)return;type=r.type}
  const o=old||{date:today()}, wo=W.map(w=>[w.id,`${w.name} (${rp(w.balance)})`]);
@@ -110,16 +117,16 @@ async function txForm(old,type){
  const r=await ask((old?'Ubah ':'Tambah ')+TYPES[type].toLowerCase(),x);if(!r)return;
  let t={...r,type,amount:Number(r.amount)};delete t.from_id;
  if(r.from_id)t={type:'transfer',amount:t.amount,date:r.date,note:r.note,wallet_id:r.from_id,to_wallet_id:r.wallet_id,category:null,source:null};
- if(t.type==='transfer'&&t.wallet_id===t.to_wallet_id)return alert('Kantong asal dan tujuan harus berbeda.');
- if(!safe(old,t))return;
+ if(t.type==='transfer'&&t.wallet_id===t.to_wallet_id)return info('Kantong asal dan tujuan harus berbeda.');
+ if(!await safe(old,t))return;
  const ok=await run(old?db.from('transactions').update(t).eq('id',old.id):db.from('transactions').insert(t));
  if(ok&&type==='expense'){const m=t.date.slice(0,7),lim=budget(m)[t.category],s=spent(m,t.category);
   const pesan=over(m).filter(([c])=>c===''||c===t.category).map(([c,x])=>`${c||'Total anggaran'} lewat ${rp(x)}`).join('. ');
-  if(pesan){notif(pesan);alert('Woy Miskin, Duitmu Limit! '+pesan)}else if(lim)alert(`${t.category}: terpakai ${rp(s)} dari ${rp(lim)}. Sisa ${rp(lim-s)}.`)}
+  if(pesan){notif(pesan);info('Woy Miskin, Duitmu Limit! '+pesan)}else if(lim)info(`${t.category}: terpakai ${rp(s)} dari ${rp(lim)}. Sisa ${rp(lim-s)}.`)}
 }
 async function walletForm(w){const r=await ask(w?'Atur kantong':'Kantong baru',[['name','Nama','text',w?.name],['initial_balance','Saldo awal (Rp)','number',w?.initial_balance??0]]);
  if(!r)return;r.initial_balance=Number(r.initial_balance);
- if(w&&w.balance+r.initial_balance-w.initial_balance<0&&!confirm('Saldo akan negatif. Lanjutkan?'))return;
+ if(w&&w.balance+r.initial_balance-w.initial_balance<0&&!await yakin('Saldo akan negatif. Lanjutkan?'))return;
  run(w?db.from('wallets').update(r).eq('id',w.id):db.from('wallets').insert(r))}
 async function budgetForm(cat){const month=today().slice(0,7);
  const r=await ask(cat||'Total anggaran bulanan',[['v','Batas (Rp), 0 untuk menghapus','number',budget(month)[cat]??0]]);
@@ -156,13 +163,13 @@ function render(){nav.hidden=$('#fab').hidden=false;
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
 const actions={
  tema(){const r=document.documentElement,t=r.dataset.theme==='dark'?'light':'dark';r.dataset.theme=t;try{localStorage.setItem('tema',t)}catch{}render()},
- async pasang(){if(!ajakan)return alert('Buka menu ⋮ Chrome, lalu pilih "Instal aplikasi" atau "Tambahkan ke layar utama". Jika sudah terinstal, cari ikon DompetKu di HP.');ajakan.prompt();await ajakan.userChoice;ajakan=null},
- async izin(){const p=window.Notification?await Notification.requestPermission():'';alert(p==='granted'?'Notifikasi aktif.':'Notifikasi belum diizinkan. Cek izin notifikasi di pengaturan Chrome.')},
+ async pasang(){if(!ajakan)return info('Buka menu ⋮ Chrome, lalu pilih "Instal aplikasi" atau "Tambahkan ke layar utama". Jika sudah terinstal, cari ikon DompetKu di HP.');ajakan.prompt();await ajakan.userChoice;ajakan=null},
+ async izin(){const p=window.Notification?await Notification.requestPermission():'';info(p==='granted'?'Notifikasi aktif.':'Notifikasi belum diizinkan. Cek izin notifikasi di pengaturan Chrome.')},
  wallet:()=>walletForm(),
- transfer:()=>W.length<2?alert('Buat minimal 2 kantong dulu.'):txForm(null,'transfer'),
+ transfer:()=>W.length<2?info('Buat minimal 2 kantong dulu.'):txForm(null,'transfer'),
  semua:()=>{f.wallet='';render()},
- async payday(){const r=await ask('Tanggal gajian',[['d','Tanggal (1–31)','number',user.user_metadata.payday||1]]);if(r&&r.d>=1&&r.d<=31){const {data,error}=await db.auth.updateUser({data:{payday:+r.d}});if(error)return alert(error.message);user=data.user;render()}},
- async pass(){const r=await ask('Kata sandi baru',[['p','Minimal 8 karakter','password']]);if(r){const {error}=await db.auth.updateUser({password:r.p});alert(error?error.message:'Kata sandi diubah.')}},
+ async payday(){const r=await ask('Tanggal gajian',[['d','Tanggal (1–31)','number',user.user_metadata.payday||1]]);if(r&&r.d>=1&&r.d<=31){const {data,error}=await db.auth.updateUser({data:{payday:+r.d}});if(error)return info(error.message);user=data.user;render()}},
+ async pass(){const r=await ask('Kata sandi baru',[['p','Minimal 8 karakter','password']]);if(r){const {error}=await db.auth.updateUser({password:r.p});info(error?error.message:'Kata sandi diubah.')}},
  csv(){const q=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'},n=id=>W.find(w=>w.id===id)?.name;
   download('transaksi.csv','\ufeff'+[['Tanggal','Jenis','Nominal','Kategori','Kantong','Tujuan','Sumber','Catatan'],...T.map(t=>[t.date,TYPES[t.type],t.amount,t.category,n(t.wallet_id),n(t.to_wallet_id),t.source,t.note])].map(r=>r.map(q).join(',')).join('\n'),'text/csv')},
  logout:()=>db.auth.signOut()};
@@ -171,9 +178,9 @@ document.onclick=async e=>{const el=e.target.closest('[data-page],[data-a],[data
  if(d.page){page=d.page;render()}else if(d.a)actions[d.a]();else if(el.id==='fab')txForm();
  else if(d.budget!==undefined)budgetForm(d.budget);
  else if(d.wallet){const w=W.find(x=>x.id===d.wallet),r=await ask(esc(w.name),[['a','Tindakan','','history',[['history','Lihat riwayat'],['edit','Atur'],['del','Hapus']]]]);if(!r)return;
-  if(r.a==='edit')walletForm(w);else if(r.a==='history'){f={q:'',type:'',cat:'',month:'',wallet:w.id};page='Transaksi';render()}else if(confirm('Hapus kantong ini?'))run(db.from('wallets').delete().eq('id',w.id))}
+  if(r.a==='edit')walletForm(w);else if(r.a==='history'){f={q:'',type:'',cat:'',month:'',wallet:w.id};page='Transaksi';render()}else if(await yakin('Hapus kantong ini?'))run(db.from('wallets').delete().eq('id',w.id))}
  else if(d.tx){const t=T.find(x=>x.id===d.tx),r=await ask('Transaksi',[['a','Tindakan','','edit',[['edit','Ubah'],['del','Hapus']]]]);if(!r)return;
-  if(r.a==='edit')txForm(t);else if(confirm('Hapus transaksi ini?')&&safe(t,null))run(db.from('transactions').delete().eq('id',t.id))}};
+  if(r.a==='edit')txForm(t);else if(await yakin('Hapus transaksi ini?')&&await safe(t,null))run(db.from('transactions').delete().eq('id',t.id))}};
 document.addEventListener('click',e=>{if(e.target.closest('#menu'))nav.classList.toggle('open');else if(e.target.closest('nav button')||!e.target.closest('nav'))nav.classList.remove('open')});
 ['#5eead4','#7dd3fc','#bef264'].forEach(c=>{const b=document.createElement('div');b.className='blob';b.style.setProperty('--c',c);document.body.append(b);
  const acak=()=>`translate(${Math.random()*100-30}vw,${Math.random()*100-20}vh) scale(${.7+Math.random()*.6})`;
@@ -183,9 +190,9 @@ app.onchange=e=>{const k=e.target.dataset.f;if(k){f[k]=e.target.value;render()}}
 function authView(){nav.hidden=$('#fab').hidden=true;
  app.innerHTML=`<h1>Masuk</h1><form id="auth"><input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Kata sandi (min. 8)" minlength="8"><button class="pri" value="in">Masuk</button> <button value="up">Daftar</button> <button value="reset">Lupa sandi</button></form>`;
  $('#auth').onsubmit=async e=>{e.preventDefault();const {email,password}=Object.fromEntries(new FormData(e.target)),m=e.submitter?.value||'in';
-  if(m!=='reset'&&!password)return alert('Isi kata sandi.');
+  if(m!=='reset'&&!password)return info('Isi kata sandi.');
   const {error}=m==='reset'?await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin}):m==='up'?await db.auth.signUp({email,password,options:{emailRedirectTo:location.origin}}):await db.auth.signInWithPassword({email,password});
-  if(error)alert(error.message);else if(m!=='in')alert('Cek email Anda.')}}
+  if(error)info(error.message);else if(m!=='in')info('Cek email Anda.')}}
 let channel,timer;
 db.auth.onAuthStateChange((ev,s)=>setTimeout(()=>{ // setTimeout mencegah deadlock supabase-js
  const id=user?.id;user=s?.user;
