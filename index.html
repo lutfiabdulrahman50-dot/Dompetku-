@@ -58,6 +58,8 @@ body{background:var(--bg)}
 </style></head><body>
 <header>DompetKu<small>by Lutfi Abdulrahman</small></header><main id="app">Memuat…</main>
 <button id="fab" hidden>+ Transaksi</button><nav hidden></nav><button id="menu" aria-label="Menu">☰</button><dialog></dialog><dialog id="msg"></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // Isi dari Supabase > Project Settings > API. Pakai kunci "anon/publishable", JANGAN service_role.
@@ -159,16 +161,36 @@ Transaksi(){const sel=(k,l,o)=>`<select data-f="${k}"><option value="">${l}</opt
  ${txList(T.filter(t=>(!f.type||t.type===f.type)&&(!f.cat||t.category===f.cat)&&(!f.wallet||t.wallet_id===f.wallet||t.to_wallet_id===f.wallet)&&t.date.startsWith(f.month)&&`${t.category} ${t.source} ${t.note} ${t.amount}`.toLowerCase().includes(f.q.toLowerCase())))}`},
 Kantong:()=>`<h1>Kantong</h1>${W.map(w=>`<div class="card wallet" data-wallet="${w.id}"><div class="row"><b>${esc(w.name)}</b><b>${rp(w.balance)}</b></div><small>Awal ${rp(w.initial_balance)}, masuk ${rp(w.total_in)}, keluar ${rp(w.total_out)}</small></div>`).join('')}<p><button class="pri" data-a="wallet">Tambah kantong</button> <button data-a="transfer">⇄ Pindah antar kantong</button></p>`,
 Anggaran(){const m=today().slice(0,7),b=budget(m);return `<h1>Anggaran ${m}</h1><p><small>Ketuk untuk mengubah. Batas bulan lalu otomatis berlanjut.</small></p>${meter('Total',spent(m),b['']||0,'')}${CATS.map(c=>meter(c,spent(m,c),b[c]||0,c)).join('')}`},
-Profil:()=>`<h1>Profil</h1><div class="card">${esc(user.email)}</div>${[['payday','Atur tanggal gajian'],['izin','🔔 Aktifkan notifikasi'],['pass','Ubah kata sandi'],['csv','Ekspor transaksi CSV'],['logout','Keluar']].map(([a,l])=>`<p><button data-a="${a}">${l}</button></p>`).join('')}`};
+Profil:()=>`<h1>Profil</h1><div class="card">${esc(user.email)}</div>${[['payday','Atur tanggal gajian'],['izin','🔔 Aktifkan notifikasi'],['pass','Ubah kata sandi'],['pdf','📄 Ekspor laporan PDF'],['csv','Ekspor transaksi CSV'],['logout','Keluar']].map(([a,l])=>`<p><button data-a="${a}">${l}</button></p>`).join('')}`};
 
 function render(){nav.hidden=$('#fab').hidden=false;
  nav.innerHTML=Object.keys(views).map(p=>`<button data-page="${p}" class="${p===page?'on':''}">${p}</button>`).join('')+`<button data-a="pasang">📲 Instal aplikasi</button><button data-a="tema">${document.documentElement.dataset.theme==='dark'?'☀️ Mode terang':'🌙 Mode gelap'}</button>`;app.innerHTML=views[page]();
  app.querySelectorAll('.card.wallet,.card.hero').forEach(el=>{el.style.setProperty('--t',4+Math.random()*5+'s');el.style.setProperty('--d',-Math.random()*9+'s')})}
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+async function laporanPDF(){
+ if(!window.jspdf)return info('Pembuat PDF belum termuat. Cek internet lalu buka ulang aplikasi.');
+ const nama=m=>new Date(m+'-01T00:00:00Z').toLocaleDateString('id-ID',{month:'long',year:'numeric',timeZone:'UTC'});
+ const bulan=[...new Set([today().slice(0,7),...T.map(t=>t.date.slice(0,7))])].sort().reverse();
+ const r=await ask('Laporan PDF',[['m','Periode','',bulan[0],[...bulan.map(m=>[m,nama(m)]),['','Semua transaksi']]]]);if(!r)return;
+ const d=T.filter(t=>t.date.startsWith(r.m)),masuk=sum(d.filter(t=>t.type==='income')),keluar=sum(d.filter(t=>t.type==='expense'));
+ const n=id=>W.find(w=>w.id===id)?.name||'',doc=new jspdf.jsPDF(),hijau=[31,77,58];
+ doc.setFillColor(...hijau);doc.rect(0,0,210,32,'F');doc.setTextColor(255);doc.setFontSize(18);doc.text('Laporan Keuangan DompetKu',14,15);
+ doc.setFontSize(10);doc.text(`by Lutfi Abdulrahman  |  ${r.m?nama(r.m):'Semua transaksi'}  |  dibuat ${today().split('-').reverse().join('/')}`,14,24);
+ let y=40;
+ const tabel=(judul,head,body,kanan)=>{if(y>260){doc.addPage();y=18}doc.setTextColor(...hijau);doc.setFontSize(12);doc.text(judul,14,y);
+  doc.autoTable({startY:y+3,head:[head],body:body.length?body:[head.map((_,i)=>i?'':'Belum ada data')],theme:'striped',headStyles:{fillColor:hijau},styles:{fontSize:9,cellPadding:2.5},
+  didParseCell:c=>{if(c.column.index===kanan)c.cell.styles.halign='right'}});y=doc.lastAutoTable.finalY+10};
+ tabel('Ringkasan',['Keterangan','Jumlah'],[['Pemasukan',rp(masuk)],['Pengeluaran',rp(keluar)],['Selisih',rp(masuk-keluar)]],1);
+ tabel('Pengeluaran per kategori',['Kategori','Jumlah'],CATS.map(c=>[c,sum(d.filter(t=>t.type==='expense'&&t.category===c))]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).map(([c,v])=>[c,rp(v)]),1);
+ tabel('Saldo kantong saat ini',['Kantong','Saldo'],W.map(w=>[w.name,rp(w.balance)]),1);
+ tabel('Rincian transaksi',['Tanggal','Jenis','Kategori','Kantong','Catatan','Nominal'],[...d].reverse().map(t=>[t.date.split('-').reverse().join('/'),t.type==='transfer'?'Transfer':TYPES[t.type],t.category||'-',n(t.wallet_id)+(t.to_wallet_id?' ke '+n(t.to_wallet_id):''),[t.source,t.note].filter(Boolean).join(', '),rp(t.amount)]),5);
+ const hal=doc.getNumberOfPages();for(let i=1;i<=hal;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(120);doc.text(`Halaman ${i} dari ${hal}`,196,290,{align:'right'})}
+ doc.save(`DompetKu-${r.m||'semua'}.pdf`)}
 const actions={
  tema(){const r=document.documentElement,t=r.dataset.theme==='dark'?'light':'dark';r.dataset.theme=t;try{localStorage.setItem('tema',t)}catch{}render()},
  async pasang(){if(!ajakan)return info('Buka menu ⋮ Chrome, lalu pilih "Instal aplikasi" atau "Tambahkan ke layar utama". Jika sudah terinstal, cari ikon DompetKu di HP.');ajakan.prompt();await ajakan.userChoice;ajakan=null},
  async izin(){const p=window.Notification?await Notification.requestPermission():'';info(p==='granted'?'Notifikasi aktif.':'Notifikasi belum diizinkan. Cek izin notifikasi di pengaturan Chrome.')},
+ pdf:()=>laporanPDF(),
  wallet:()=>walletForm(),
  transfer:()=>W.length<2?info('Buat minimal 2 kantong dulu.'):txForm(null,'transfer'),
  semua:()=>{f.wallet='';render()},
